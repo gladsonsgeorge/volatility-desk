@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Daily volatility scans of the S&amp;P 500, Nasdaq-100 and liquid ETFs.">
+<title>Volatility Desk &mdash; 2026-12-03</title>
+<!-- Phone affordances: a themed status bar, a home-screen name, and a link
+     preview that says something when the URL is shared or bookmarked. -->
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1013" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Volatility Desk">
+<meta property="og:title" content="Volatility Desk">
+<meta property="og:description" content="Daily scans of the S&amp;P 500, Nasdaq-100 and liquid ETFs for names moving on news and earnings.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='7' y='18' width='5' height='8' rx='1.5' fill='%232a78d6'/%3E%3Crect x='14' y='12' width='5' height='14' rx='1.5' fill='%232a78d6'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%232a78d6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Cool-biased neutrals chosen against the blue pole rather than a default
+     grey. Blue/red are the CVD-validated diverging pair the repo's reports
+     use — green/red is the trading convention but is exactly the pair
+     red-green colourblind readers cannot separate. */
+  :root {
+    color-scheme: light;
+    --ground:#eef1f4; --surface:#ffffff; --raised:#f7f9fb;
+    --ink:#0d1117; --ink-2:#59636e; --ink-3:#8c96a1;
+    --line:#dde3e9; --line-soft:#e9edf1;
+    --up:#2a78d6; --down:#e34948; --flag:#b07000; --flag-bg:rgba(250,178,25,.14);
+    --meter:#2a78d6; --meter-track:#dde3e9;
+    --chip:rgba(13,17,23,.05);
+    --shadow:0 1px 2px rgba(13,17,23,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground:#0d1013; --surface:#171b20; --raised:#1e232a;
+      --ink:#eef2f6; --ink-2:#9aa5b1; --ink-3:#6e7883;
+      --line:#252b33; --line-soft:#1f242b;
+      --up:#3987e5; --down:#e66767; --flag:#fab219; --flag-bg:rgba(250,178,25,.12);
+      --meter:#3987e5; --meter-track:#252b33;
+      --chip:rgba(255,255,255,.06);
+      --shadow:none;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground:#0d1013; --surface:#171b20; --raised:#1e232a;
+    --ink:#eef2f6; --ink-2:#9aa5b1; --ink-3:#6e7883;
+    --line:#252b33; --line-soft:#1f242b;
+    --up:#3987e5; --down:#e66767; --flag:#fab219; --flag-bg:rgba(250,178,25,.12);
+    --meter:#3987e5; --meter-track:#252b33;
+    --chip:rgba(255,255,255,.06);
+    --shadow:none;
+  }
+
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  }
+  .mono { font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-variant-numeric:tabular-nums; }
+
+  .shell { max-width:560px; margin:0 auto; padding:0 0 56px; }
+  @media (min-width:900px) { .shell { max-width:940px; } }
+
+  /* ---- masthead ---- */
+  header.top { padding:22px 16px 14px; }
+  .kicker { font-size:11px; letter-spacing:.13em; text-transform:uppercase;
+            color:var(--ink-3); font-weight:600; }
+  h1 { font-size:25px; line-height:1.15; margin:5px 0 6px; font-weight:700;
+       letter-spacing:-.02em; text-wrap:balance; }
+  .asof { color:var(--ink-2); font-size:13.5px; }
+  .asof b { color:var(--ink); font-weight:600; }
+  .freshness { margin-top:7px; color:var(--ink-3); font-size:12.5px; }
+
+  /* ---- scan switcher ---- */
+  .tabs { position:sticky; top:0; z-index:20; background:var(--ground);
+          padding:6px 16px 10px; border-bottom:1px solid var(--line-soft); }
+  .tabrow { display:flex; gap:6px; }
+  .tab {
+    flex:1; appearance:none; border:1px solid var(--line); background:var(--surface);
+    color:var(--ink-2); border-radius:9px; padding:9px 6px; cursor:pointer;
+    font-family:inherit; font-size:13px; font-weight:600; line-height:1.25;
+    min-height:46px; transition:background .12s, color .12s, border-color .12s;
+  }
+  .tab .sub { display:block; font-size:10.5px; font-weight:500; color:var(--ink-3);
+              margin-top:2px; letter-spacing:.02em; }
+  .tab[aria-selected="true"] { background:var(--ink); color:var(--surface); border-color:var(--ink); }
+  .tab[aria-selected="true"] .sub { color:rgba(255,255,255,.62); }
+  :root[data-theme="dark"] .tab[aria-selected="true"] .sub,
+  :root:not([data-theme="light"]) .tab[aria-selected="true"] .sub { color:rgba(13,16,19,.65); }
+  .tab:focus-visible { outline:2px solid var(--up); outline-offset:2px; }
+
+  /* ---- section pills ---- */
+  .pills { display:flex; gap:6px; flex-wrap:wrap; padding:12px 16px 2px; }
+  .pill {
+    appearance:none; border:1px solid var(--line); background:transparent;
+    color:var(--ink-2); border-radius:999px; padding:6px 13px; cursor:pointer;
+    font-family:inherit; font-size:12.5px; font-weight:500; min-height:34px;
+  }
+  .pill[aria-selected="true"] { background:var(--chip); color:var(--ink);
+                                border-color:var(--ink-3); font-weight:600; }
+  .pill:focus-visible { outline:2px solid var(--up); outline-offset:2px; }
+  .blurb { padding:8px 16px 2px; color:var(--ink-2); font-size:12.5px; }
+
+  /* ---- the list ---- */
+  .list { padding:10px 16px 0; display:grid; gap:8px; }
+  @media (min-width:900px) { .list { grid-template-columns:1fr 1fr; } }
+
+  .row {
+    background:var(--surface); border:1px solid var(--line); border-radius:11px;
+    padding:12px 13px; box-shadow:var(--shadow); display:block;
+    text-decoration:none; color:inherit;
+  }
+  .r1 { display:flex; align-items:baseline; gap:9px; }
+  .rank { font-size:11.5px; color:var(--ink-3); min-width:17px; font-weight:600; }
+  .sym { font-size:18px; font-weight:600; letter-spacing:.01em; }
+  .etf { font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
+         color:var(--ink-3); border:1px solid var(--line); border-radius:4px;
+         padding:1px 4px; font-weight:600; }
+  .lead { margin-left:auto; font-size:18px; font-weight:600; }
+  .lead.pos { color:var(--up); } .lead.neg { color:var(--down); }
+  .leadlab { font-size:10px; color:var(--ink-3); text-transform:uppercase;
+             letter-spacing:.07em; display:block; text-align:right; font-weight:600;
+             margin-bottom:-1px; }
+
+  .r2 { display:flex; align-items:center; gap:8px; margin-top:9px; }
+  .track { flex:1; height:5px; border-radius:3px; background:var(--meter-track); overflow:hidden; }
+  .fill { height:100%; background:var(--meter); border-radius:0 3px 3px 0; }
+  .scoreval { font-size:12px; color:var(--ink-2); font-weight:600; min-width:56px; }
+
+  .stats { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:9px;
+           padding-top:9px; border-top:1px solid var(--line-soft); }
+  .stat { font-size:12px; color:var(--ink-2); }
+  .stat b { color:var(--ink); font-weight:600; }
+
+  .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:9px; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:5px; background:var(--chip);
+         color:var(--ink-2); }
+  .tag.warn { color:var(--flag); background:var(--flag-bg); font-weight:600; }
+
+  .news { margin-top:9px; font-size:13px; line-height:1.4; color:var(--ink); }
+  .news .src { color:var(--ink-3); font-size:11.5px; display:block; margin-top:2px; }
+  .news a { color:inherit; text-decoration:none; border-bottom:1px solid var(--line); }
+  .news a:hover { border-bottom-color:var(--ink-2); }
+  .nonews { margin-top:9px; font-size:12.5px; color:var(--ink-3); font-style:italic; }
+
+  /* Past earnings reactions: sign carried by position above/below the rule,
+     not by colour alone. */
+  .moves { display:flex; align-items:center; gap:3px; height:26px; margin-top:9px; }
+  .moves i { width:9px; border-radius:2px; display:block; }
+  .moves i.u { background:var(--up); } .moves i.d { background:var(--down); }
+  .moves .lab { font-size:11px; color:var(--ink-3); margin-left:5px; align-self:center; }
+
+  footer { padding:26px 16px 0; color:var(--ink-3); font-size:12px; line-height:1.55; }
+  footer a { color:var(--ink-2); }
+  footer .disc { margin-top:12px; padding:12px 13px; background:var(--surface);
+                 border:1px solid var(--line); border-radius:9px; color:var(--ink-2);
+                 font-size:12px; }
+  footer .disc b { color:var(--ink); }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+
+</head>
+<body>
+<script>window.__SCANS__={"swing":{"scanned":569,"universe":574,"sections":[{"key":"stocks","title":"Stocks \u2014 volatility expanding","rows":[{"sym":"ALAB","score":92,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":207.54,"atr":11.983270006470356,"vol":161.3187718336744,"exp":1.3556003712951519,"rvol":1.6637162815379871,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Stocks Settle Mixed on Rotation Out of Tech","p":"Barchart","u":"https://www.nasdaq.com/articles/stocks-settle-mixed-rotation-out-tech"}},{"sym":"MRVL","score":92,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":153.92,"atr":9.002659080784078,"vol":131.72861844660832,"exp":1.322601760130916,"rvol":1.495114896615696,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Prediction: Marvell Technology Stock Will Become a Multibagger by 2030","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/prediction-marvell-technology-stock-will-become-multibagger-2030"}},{"sym":"SNDK","score":92,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":90.07,"atr":12.793089501816052,"vol":156.02162824946092,"exp":1.4336974544302723,"rvol":0.9909212447566936,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Micron vs. Sandisk: The AI Memory Boom Is Big Enough for Both. Here's the Better Buy.","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/micron-vs-sandisk-ai-memory-boom-big-enough-both-heres-better-buy"}},{"sym":"ADI","score":90,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":351.77,"atr":7.170785293962368,"vol":107.34730623079041,"exp":1.574624547758833,"rvol":0.9790927731967125,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Stocks Settle Mixed on Rotation Out of Tech","p":"Barchart","u":"https://www.nasdaq.com/articles/stocks-settle-mixed-rotation-out-tech"}},{"sym":"WSM","score":90,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":192.01,"atr":6.080784482951035,"vol":72.8426765923898,"exp":1.477018114586708,"rvol":1.5580595766370278,"flags":[],"why":"Vol expansion + Relative volume","news":{"t":"Williams Sonoma Becomes Oversold","p":"BNK Invest","u":"https://www.nasdaq.com/articles/williams-sonoma-becomes-oversold"}},{"sym":"PWR","score":90,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":679.75,"atr":5.0510387222193005,"vol":97.61170190331224,"exp":1.4418032771892524,"rvol":1.0582625153099432,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"EMCOR Stock Trades at a Premium to Industry: Should You Buy or Wait?","p":"Zacks","u":"https://www.nasdaq.com/articles/emcor-stock-trades-premium-industry-should-you-buy-or-wait"}},{"sym":"MU","score":89,"kind":"stock","gap":null,"days":14,"emove":null,"moves":[],"px":719.51,"atr":9.232688119096926,"vol":140.6065976445341,"exp":1.5264158755623947,"rvol":0.8625958018405148,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Prediction: Micron Technology Stock Will Go Parabolic After Dec. 17","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/prediction-micron-technology-stock-will-go-parabolic-after-dec-17"}},{"sym":"ANET","score":88,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":198.88,"atr":6.899347057809448,"vol":99.13167901247718,"exp":1.3994513566164604,"rvol":0.9663009008629896,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Market Sell-Off: 1 Reason to Buy Arista Networks Stock","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/market-sell-1-reason-buy-arista-networks-stock"}},{"sym":"FCX","score":87,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":53.09,"atr":5.61580066194871,"vol":72.06381453474754,"exp":1.4313412960600722,"rvol":0.9477855978531126,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Freeport-McMoRan Subsidiary PT Freeport Indonesia Completes US$750.0 Million Senior Notes Offering","p":"Fintel","u":"https://www.nasdaq.com/articles/freeport-mcmoran-subsidiary-pt-freeport-indonesia-completes-us-7500-million-senior-notes"}},{"sym":"BE","score":85,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":225.79,"atr":9.605926493011841,"vol":162.22840040678992,"exp":1.3727404928403049,"rvol":0.8380394807661602,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Bloom Energy Stock Has Soared More Than 30% in 2 Days. Here's What I Think of It Now.","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/bloom-energy-stock-has-soared-more-30-2-days-heres-what-i-think-it-now"}},{"sym":"NEM","score":85,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":108.26,"atr":4.429805230793591,"vol":65.18487948098402,"exp":1.3991402358800618,"rvol":0.998855972207153,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Can Newmont Maintain Earnings Momentum Amid Production Headwinds?","p":"Zacks","u":"https://www.nasdaq.com/articles/can-newmont-maintain-earnings-momentum-amid-production-headwinds"}},{"sym":"HPE","score":84,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":46.13,"atr":8.266637762844137,"vol":116.49679704057512,"exp":1.2906472539465046,"rvol":0.9501259914642656,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Arista Expands Portfolio to Broaden Its AI Footprint: Worth a Buy?","p":"Zacks","u":"https://www.nasdaq.com/articles/arista-expands-portfolio-broaden-its-ai-footprint-worth-buy"}},{"sym":"APH","score":83,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":81.86,"atr":5.448527102020869,"vol":82.2844992534649,"exp":1.4123543598939967,"rvol":0.8521958298254778,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"3 Perpetual Buy Stocks That Keep the Modern Economy Running","p":"MarketBeat","u":"https://www.nasdaq.com/articles/3-perpetual-buy-stocks-keep-modern-economy-running"}},{"sym":"Q","score":83,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":117.15,"atr":5.861429181147491,"vol":76.4321510850148,"exp":1.3237131749674496,"rvol":0.983250515107211,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Qnity To Acquire Meridian Adhesives Group's Electronics Business For $840 Mln","p":"RTTNews","u":"https://www.nasdaq.com/articles/qnity-acquire-meridian-adhesives-groups-electronics-business-840-mln"}},{"sym":"NXPI","score":82,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":263.51,"atr":5.382346563155639,"vol":65.82159240455397,"exp":1.3307821625637162,"rvol":0.9703272249715521,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Stocks Pressured as Bitcoin Rout Spurs Risk-Off in Asset Markets","p":"Barchart","u":"https://www.nasdaq.com/articles/stocks-pressured-bitcoin-rout-spurs-risk-asset-markets"}},{"sym":"DDOG","score":82,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":188.0,"atr":6.067245440729485,"vol":87.14348740946205,"exp":1.1870800984992729,"rvol":1.3853732929742242,"flags":[],"why":"Relative volume + Daily range (ATR%)","news":{"t":"Datadog vs. Palantir Technologies: Which Tech Stock Is a Better Buy for 2027?","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/datadog-vs-palantir-technologies-which-tech-stock-better-buy-2027"}},{"sym":"EME","score":81,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":687.0,"atr":4.066888126429615,"vol":67.99203523061551,"exp":1.3806009175089609,"rvol":0.9549200914437812,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"EMCOR: 3 Key Takeaways for Long-Term Investors","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/emcor-3-key-takeaways-long-term-investors"}},{"sym":"ROST","score":81,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":207.62,"atr":3.9114935252590586,"vol":45.74811183103884,"exp":1.4380666094331966,"rvol":1.0453135063176826,"flags":[],"why":"Vol expansion + Relative volume","news":{"t":"Bargain Hunting: Why Off-Price Retail Is Winning","p":"MarketBeat","u":"https://www.nasdaq.com/articles/bargain-hunting-why-price-retail-winning"}},{"sym":"HOOD","score":81,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":75.42,"atr":6.459777626245406,"vol":80.95041076863478,"exp":1.2855009706161227,"rvol":0.8834502259189514,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Robinhood's Weekend Trading Plan Matters Less Than You Think","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/robinhoods-weekend-trading-plan-matters-less-you-think"}},{"sym":"LITE","score":80,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":587.32,"atr":9.631496823342834,"vol":146.6313057700785,"exp":1.2818493306329297,"rvol":0.7904667922903121,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Stocks Finish Higher on Resurgence of the AI Trade","p":"Barchart","u":"https://www.nasdaq.com/articles/stocks-finish-higher-resurgence-ai-trade"}},{"sym":"DELL","score":80,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":357.15,"atr":9.817113657726848,"vol":135.3559719363163,"exp":1.370110223250631,"rvol":0.6915346116547602,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Dell Stock Is Down 46%. Here's Why It's a Buy Before 2027.","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/dell-stock-down-46-heres-why-its-buy-2027"}},{"sym":"JBL","score":80,"kind":"stock","gap":null,"days":13,"emove":null,"moves":[],"px":256.06,"atr":5.386393813949857,"vol":72.11336331673628,"exp":1.2305916726966393,"rvol":0.9698027327762236,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Interesting JBL Put And Call Options For January 2027","p":"BNK Invest","u":"https://www.nasdaq.com/articles/interesting-jbl-put-and-call-options-january-2027"}},{"sym":"URI","score":79,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":1125.6,"atr":4.269215148746067,"vol":64.30811329708686,"exp":1.4370331495030428,"rvol":0.8843483905476185,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Notable Friday Option Activity: URI, BETR, XYZ","p":"BNK Invest","u":"https://www.nasdaq.com/articles/notable-friday-option-activity-uri-betr-xyz"}},{"sym":"KEYS","score":79,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":298.87,"atr":5.337007490117541,"vol":79.46477927523263,"exp":1.3350452899565999,"rvol":0.8488633671091951,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"Keysight Technologies Now #234 Largest Company, Surpassing Ford Motor","p":"BNK Invest","u":"https://www.nasdaq.com/articles/keysight-technologies-now-234-largest-company-surpassing-ford-motor"}},{"sym":"UNH","score":79,"kind":"stock","gap":null,"days":null,"emove":null,"moves":[],"px":359.25,"atr":4.436910229645094,"vol":53.603066898392726,"exp":1.455334400223985,"rvol":1.0262982151265483,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"UNH Ex-Dividend Reminder - 12/7/26","p":"BNK Invest","u":"https://www.nasdaq.com/articles/unh-ex-dividend-reminder-12-7-26"}}]},{"key":"etfs","title":"ETFs \u2014 volatility expanding","rows":[{"sym":"SMH","score":82,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":455.42,"atr":6.5223012352804615,"vol":94.09464172380217,"exp":1.5050031824269308,"rvol":0.6452834973264897,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"SMH Just Had Its Longest Losing Streak of 2026. Here's Why I'm Treating It as the Best Sale of the Year.","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/smh-just-had-its-longest-losing-streak-2026-heres-why-im-treating-it-best-sale-year"}},{"sym":"BOTZ","score":80,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":31.17,"atr":3.202529905128557,"vol":51.536908675663376,"exp":1.5015341591496854,"rvol":0.971963202526696,"flags":[],"why":"Vol expansion + Relative volume","news":{"t":"Notable ETF Outflow Detected - BOTZ, AUR, CGNX, DE","p":"BNK Invest","u":"https://www.nasdaq.com/articles/notable-etf-outflow-detected-botz-aur-cgnx-de"}},{"sym":"XLK","score":77,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":164.07,"atr":4.220354552499371,"vol":59.90234117444643,"exp":1.4879637651366937,"rvol":0.7686251752329134,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":{"t":"The Technology Sector Did Something Witnessed Only 8 Times in 10 Years -- and History Is Crystal Clear About What Happens Next","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/technology-sector-did-something-witnessed-only-8-times-10-years-and-history-crystal-clear"}},{"sym":"SLV","score":76,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":40.25,"atr":4.652333629103814,"vol":58.07970776623681,"exp":1.2377669259197297,"rvol":0.9500865161615778,"flags":[],"why":"Daily range (ATR%) + Relative volume","news":{"t":"Gold or Silver: Which Precious Metal Is the Better Buy in 2027?","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/gold-or-silver-which-precious-metal-better-buy-2027"}},{"sym":"URA","score":74,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":30.66,"atr":4.3432112571055805,"vol":59.87181516423611,"exp":1.273569407084292,"rvol":0.8726157541725147,"flags":[],"why":"Daily range (ATR%) + Relative volume","news":{"t":"President Trump's New Tariffs on 60 Countries Just Took Effect, and the \"Trump Trade\" Index Is Down 16%. Should Investors Worry?","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/president-trumps-new-tariffs-60-countries-just-took-effect-and-trump-trade-index-down-16"}},{"sym":"EWJ","score":73,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":91.22,"atr":2.0390186989068826,"vol":37.739511023470804,"exp":1.5138169580918186,"rvol":1.3588138820855158,"flags":[],"why":"Vol expansion + Relative volume","news":null},{"sym":"UNG","score":73,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":9.87,"atr":4.8834129396439465,"vol":59.13026257539875,"exp":1.2387919837164287,"rvol":1.1743282840918559,"flags":[],"why":"Relative volume + Daily range (ATR%)","news":null},{"sym":"GDX","score":68,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":79.58,"atr":4.584362546224821,"vol":67.93550959584769,"exp":1.3256950909543619,"rvol":0.5478275779714675,"flags":[],"why":"Daily range (ATR%) + Vol expansion","news":null},{"sym":"QQQ","score":68,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":666.26,"atr":3.1840669236805876,"vol":48.29461283756771,"exp":1.5143401490313915,"rvol":0.6116615178633585,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":null},{"sym":"EEM","score":67,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":59.96,"atr":3.0859858953588106,"vol":48.31754336451832,"exp":1.4831644566518651,"rvol":0.6422502477950283,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":null}]},{"key":"leveraged","title":"Leveraged \u0026 volatility products","rows":[{"sym":"SOXS","score":78,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":44.65,"atr":27.557382818748998,"vol":313.75873736471004,"exp":1.4938831546777502,"rvol":0.9190132269820386,"flags":[],"why":"Relative volume + Daily range (ATR%)","news":null},{"sym":"SOXL","score":69,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":42.1,"atr":21.89155072955548,"vol":316.86990325176197,"exp":1.465383422218341,"rvol":0.8142195779882152,"flags":[],"why":"Relative volume + Daily range (ATR%)","news":null},{"sym":"UVXY","score":66,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":17.8,"atr":21.486155698234345,"vol":235.1092741963289,"exp":1.62370565196549,"rvol":0.3130368167458138,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":null},{"sym":"SQQQ","score":62,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":42.55,"atr":10.9892059761625,"vol":141.88419001501643,"exp":1.5116581486026122,"rvol":0.7955203460207467,"flags":[],"why":"Vol expansion + Relative volume","news":null},{"sym":"VXX","score":61,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":19.08,"atr":12.901130578017375,"vol":159.7638381195065,"exp":1.6314320059290053,"rvol":0.42488484904511303,"flags":[],"why":"Vol expansion + Daily range (ATR%)","news":null},{"sym":"TQQQ","score":54,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":52.27,"atr":9.183074147967965,"vol":139.95515375820483,"exp":1.4940636462058574,"rvol":0.6497819614178987,"flags":[],"why":"Vol expansion + Relative volume","news":null},{"sym":"LABU","score":37,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":271.1,"atr":8.04122885598356,"vol":143.99324725662626,"exp":1.2942343859976122,"rvol":0.7320047878025524,"flags":[],"why":"Relative volume + 5-day move","news":null},{"sym":"SVXY","score":37,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":56.28,"atr":5.138478525738655,"vol":86.43214604152966,"exp":1.6352664047537955,"rvol":0.4375049527858354,"flags":[],"why":"Vol expansion + Relative volume","news":null},{"sym":"UPRO","score":34,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":127.65,"atr":6.141648480778915,"vol":95.63684696161923,"exp":1.5799932886095933,"rvol":0.49911341038512924,"flags":[],"why":"Vol expansion + Relative volume","news":null},{"sym":"TZA","score":27,"kind":"etf","gap":null,"days":null,"emove":null,"moves":[],"px":46.61,"atr":6.935207037116499,"vol":92.10707242587519,"exp":1.4808024881749249,"rvol":0.5914010951029371,"flags":[],"why":"Relative volume + Vol expansion","news":null}]}]},"earnings":{"scanned":24,"universe":574,"sections":[{"key":"this_week","title":"Reporting within 7 days","rows":[{"sym":"CIEN","score":74,"kind":"stock","gap":null,"days":7,"emove":12.01,"moves":[-13.66,-10.36],"px":291.34,"atr":7.98636105090763,"vol":125.8387641645013,"exp":1.2360101586020944,"rvol":0.7397874257044053,"flags":["Reports in 7d, before open"],"why":"Historical earnings move + Liquidity","news":{"t":"S\u0026P 500 Analyst Moves: CIEN","p":"BNK Invest","u":"https://www.nasdaq.com/articles/sp-500-analyst-moves-cien-0"}},{"sym":"AVGO","score":72,"kind":"stock","gap":null,"days":6,"emove":7.67,"moves":[-12.59,-2.74],"px":340.36,"atr":6.093965633027211,"vol":86.86261896758282,"exp":1.473817648589291,"rvol":0.5412806196424647,"flags":["Reports in 6d, after close"],"why":"Historical earnings move + Liquidity","news":{"t":"Broadcom vs. NVIDIA: One AI Giant May Offer Investors a Better Opportunity Heading Into 2027","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/broadcom-vs-nvidia-one-ai-giant-may-offer-investors-better-opportunity-heading-2027"}},{"sym":"LULU","score":70,"kind":"stock","gap":null,"days":5,"emove":12.97,"moves":[-8.56,-17.38],"px":103.91,"atr":4.36342576680369,"vol":48.24134997256961,"exp":1.106604254738143,"rvol":1.0217797905678854,"flags":["Reports in 5d, after close"],"why":"Historical earnings move + Reports soon","news":{"t":"Is Lululemon Stock a Buy for 2027?","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/lululemon-stock-buy-2027"}},{"sym":"SNPS","score":68,"kind":"stock","gap":null,"days":5,"emove":11.0,"moves":[-8.61,13.39],"px":427.35,"atr":4.5853181567467285,"vol":54.26982871748718,"exp":1.0382196309380782,"rvol":0.9584907751449828,"flags":["Reports in 5d, after close"],"why":"Historical earnings move + Reports soon","news":{"t":"ARM's Annualized Contract Value Hits $1.79B: More Growth Ahead?","p":"Zacks","u":"https://www.nasdaq.com/articles/arms-annualized-contract-value-hits-179b-more-growth-ahead"}},{"sym":"HRL","score":66,"kind":"stock","gap":null,"days":0,"emove":11.4,"moves":[12.55,-10.25],"px":22.07,"atr":2.92200142404039,"vol":34.68970307124624,"exp":1.3115421258743576,"rvol":1.8087721519054694,"flags":["Reports today, before open","Earnings move \u22484x a normal day"],"why":"Historical earnings move + Reports soon","news":{"t":"Hormel (HRL) Q4 2026 Earnings Call Transcript","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/hormel-hrl-q4-2026-earnings-call-transcript"}},{"sym":"VEEV","score":66,"kind":"stock","gap":null,"days":0,"emove":8.75,"moves":[-2.31,15.2],"px":272.2,"atr":3.623722053112205,"vol":33.04038020453382,"exp":1.0823199760803524,"rvol":0.8778591365044511,"flags":["Reports today, after close"],"why":"Historical earnings move + Reports soon","news":{"t":"Prediction: This Software-as-a-Service Stock Will Beat the Market Through 2031","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/prediction-software-service-stock-will-beat-market-through-2031"}},{"sym":"CASY","score":62,"kind":"stock","gap":null,"days":5,"emove":17.27,"moves":[20.29,-14.24],"px":701.86,"atr":2.8759815754871783,"vol":25.952356887625506,"exp":0.6148187629713326,"rvol":0.7600980863980813,"flags":["Reports in 5d, after close","Earnings move \u22486x a normal day"],"why":"Historical earnings move + Reports soon","news":{"t":"What Analyst Projections for Key Metrics Reveal About Casey's (CASY) Q2 Earnings","p":"Zacks","u":"https://www.nasdaq.com/articles/what-analyst-projections-key-metrics-reveal-about-caseys-casy-q2-earnings"}},{"sym":"COO","score":58,"kind":"stock","gap":null,"days":0,"emove":11.62,"moves":[8.58,-14.67],"px":59.54,"atr":2.9885071260617098,"vol":34.5557587646174,"exp":0.7470153046989193,"rvol":1.8887820983621386,"flags":["Reports today, after close","Earnings move \u22484x a normal day"],"why":"Historical earnings move + Reports soon","news":{"t":"The Cooper Companies Q4 26 Earnings Conference Call At 5:00 PM ET","p":"RTTNews","u":"https://www.nasdaq.com/articles/cooper-companies-q4-26-earnings-conference-call-5-00-pm-et"}},{"sym":"KR","score":55,"kind":"stock","gap":null,"days":0,"emove":6.29,"moves":[-8.43,4.14],"px":66.94,"atr":2.7108498015280196,"vol":30.115468354980802,"exp":0.9531830874129475,"rvol":1.2570966491009228,"flags":["Reports today, before open"],"why":"Historical earnings move + Reports soon","news":{"t":"Notable Thursday Option Activity: KR, QBTS, CSCO","p":"BNK Invest","u":"https://www.nasdaq.com/articles/notable-thursday-option-activity-kr-qbts-csco"}},{"sym":"AZO","score":51,"kind":"stock","gap":null,"days":5,"emove":6.12,"moves":[-8.99,3.26],"px":3175.13,"atr":2.307430831853454,"vol":27.183886551952586,"exp":0.9515908549686245,"rvol":1.3029941847174813,"flags":["Reports in 5d, before open"],"why":"Historical earnings move + Reports soon","news":{"t":"What Analyst Projections for Key Metrics Reveal About AutoZone (AZO) Q1 Earnings","p":"Zacks","u":"https://www.nasdaq.com/articles/what-analyst-projections-key-metrics-reveal-about-autozone-azo-q1-earnings"}},{"sym":"ADBE","score":39,"kind":"stock","gap":null,"days":6,"emove":4.56,"moves":[-6.76,-2.37],"px":222.81,"atr":3.7401918354523724,"vol":34.681084159897736,"exp":0.9338859174699224,"rvol":0.7659018530328794,"flags":["Reports in 6d, after close"],"why":"Liquidity + Reports soon","news":{"t":"Adobe Systems vs. Axon Enterprise: Which Stock Is a Better Buy for 2027?","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/adobe-systems-vs-axon-enterprise-which-stock-better-buy-2027"}},{"sym":"ULTA","score":37,"kind":"stock","gap":null,"days":0,"emove":4.48,"moves":[-4.78,-4.18],"px":649.18,"atr":2.7668960402793874,"vol":29.241108549781007,"exp":1.0268695912808306,"rvol":1.3022019878744169,"flags":["Reports today, after close"],"why":"Reports soon + Historical earnings move","news":{"t":"Ulta Beauty Q3 26 Earnings Conference Call At 4:30 PM ET","p":"RTTNews","u":"https://www.nasdaq.com/articles/ulta-beauty-q3-26-earnings-conference-call-4-30-pm-et"}},{"sym":"DG","score":36,"kind":"stock","gap":null,"days":0,"emove":2.93,"moves":[-3.33,2.53],"px":133.32,"atr":3.1932782563970656,"vol":41.58739102014577,"exp":1.0944341752970217,"rvol":2.2148521376599906,"flags":["Reports today, before open"],"why":"Reports soon + Vol already expanding","news":{"t":"Dollar General Q3 26 Earnings Conference Call At 9:00 AM ET","p":"RTTNews","u":"https://www.nasdaq.com/articles/dollar-general-q3-26-earnings-conference-call-9-00-am-et"}},{"sym":"COST","score":34,"kind":"stock","gap":null,"days":7,"emove":3.42,"moves":[-3.91,2.93],"px":1090.29,"atr":1.57516348861312,"vol":18.254325659860577,"exp":0.9754982848631667,"rvol":0.8647668257013892,"flags":["Reports in 7d, after close"],"why":"Liquidity + Reports soon","news":{"t":"Costco Wholesale Sales, Comps Rise In November, Q1","p":"RTTNews","u":"https://www.nasdaq.com/articles/costco-wholesale-sales-comps-rise-november-q1"}}]},{"key":"later","title":"Reporting in 8-14 days","rows":[{"sym":"MU","score":68,"kind":"stock","gap":null,"days":14,"emove":9.38,"moves":[15.74,3.03],"px":719.51,"atr":9.232688119096926,"vol":140.6065976445341,"exp":1.5264158755623947,"rvol":0.8625958018405148,"flags":["Reports in 14d, after close"],"why":"Historical earnings move + Liquidity","news":{"t":"Prediction: Micron Technology Stock Will Go Parabolic After Dec. 17","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/prediction-micron-technology-stock-will-go-parabolic-after-dec-17"}},{"sym":"ACN","score":64,"kind":"stock","gap":null,"days":14,"emove":16.88,"moves":[-17.97,15.78],"px":235.43,"atr":3.9303493304045465,"vol":44.72537656836072,"exp":0.7998154454548427,"rvol":0.6770730598916,"flags":["Reports in 14d, before open","Earnings move \u22484x a normal day"],"why":"Historical earnings move + Liquidity","news":{"t":"Accenture To Acquire Majority Stake In IAV GmbH","p":"RTTNews","u":"https://www.nasdaq.com/articles/accenture-acquire-majority-stake-iav-gmbh"}},{"sym":"ORCL","score":62,"kind":"stock","gap":null,"days":11,"emove":6.96,"moves":[-8.53,-5.38],"px":107.19,"atr":6.722908586888438,"vol":77.8254868774185,"exp":1.1409981882870155,"rvol":0.6488573769798579,"flags":["Reports in 11d, after close"],"why":"Historical earnings move + Liquidity","news":{"t":"Prediction: This Is What Will Happen to Oracle Stock in December","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/prediction-what-will-happen-oracle-stock-december"}},{"sym":"NDSN","score":40,"kind":"stock","gap":null,"days":12,"emove":5.92,"moves":[3.83,8.0],"px":333.67,"atr":2.451575337480574,"vol":38.42604467507437,"exp":1.4106798053116483,"rvol":1.0907097770218113,"flags":["Reports in 12d, after close"],"why":"Historical earnings move + Vol already expanding","news":{"t":"Nordson Takes Over #417 Spot From Genuine Parts","p":"BNK Invest","u":"https://www.nasdaq.com/articles/nordson-takes-over-417-spot-genuine-parts"}},{"sym":"JBL","score":37,"kind":"stock","gap":null,"days":13,"emove":5.43,"moves":[-0.83,-10.03],"px":256.06,"atr":5.386393813949857,"vol":72.11336331673628,"exp":1.2305916726966393,"rvol":0.9698027327762236,"flags":["Reports in 13d, time TBC"],"why":"Historical earnings move + Vol already expanding","news":{"t":"Interesting JBL Put And Call Options For January 2027","p":"BNK Invest","u":"https://www.nasdaq.com/articles/interesting-jbl-put-and-call-options-january-2027"}},{"sym":"NKE","score":37,"kind":"stock","gap":null,"days":14,"emove":4.27,"moves":[4.9,-3.64],"px":35.46,"atr":4.6209008137942185,"vol":53.3550868927801,"exp":1.4090444925420431,"rvol":0.6116791823144209,"flags":["Reports in 14d, after close"],"why":"Liquidity + Vol already expanding","news":{"t":"Nike Is Down 80% From Its Peak Heading Into 2027. Here\u2019s My Plan for the Stock.","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/nike-down-80-its-peak-heading-2027-heres-my-plan-stock"}},{"sym":"GIS","score":35,"kind":"stock","gap":null,"days":14,"emove":5.64,"moves":[8.53,-2.76],"px":33.73,"atr":3.501948244462326,"vol":37.51312285274155,"exp":1.03496895438227,"rvol":0.8657376623433817,"flags":["Reports in 14d, before open"],"why":"Historical earnings move + Liquidity","news":{"t":"Natural Food Stocks Poised to Benefit From Healthier Eating Trends","p":"Zacks","u":"https://www.nasdaq.com/articles/natural-food-stocks-poised-benefit-healthier-eating-trends"}},{"sym":"CTAS","score":29,"kind":"stock","gap":null,"days":14,"emove":5.33,"moves":[7.22,-3.44],"px":223.65,"atr":2.026789307272204,"vol":17.287725293697463,"exp":0.7712614282912583,"rvol":1.5627740507127506,"flags":["Reports in 14d, time TBC"],"why":"Historical earnings move + Liquidity","news":{"t":"Cintas, UniFirst Vow To Defend Merger Against U.S., Canadian Challenges","p":"RTTNews","u":"https://www.nasdaq.com/articles/cintas-unifirst-vow-defend-merger-against-us-canadian-challenges"}},{"sym":"LEN","score":23,"kind":"stock","gap":null,"days":12,"emove":3.91,"moves":[5.68,-2.14],"px":79.51,"atr":3.8042025261871775,"vol":47.780293721983206,"exp":0.9924329202564502,"rvol":1.0771261585099656,"flags":["Reports in 12d, time TBC"],"why":"Liquidity + Reports soon","news":{"t":"Does Warren Buffett's Successor, Greg Abel, Know Something That Wall Street Doesn't? Berkshire Hathaway's New CEO Is Piling Into a Homebuilder Amid Rising Interest Rates","p":"The Motley Fool","u":"https://www.nasdaq.com/articles/does-warren-buffetts-successor-greg-abel-know-something-wall-street-doesnt-berkshire"}},{"sym":"FDS","score":17,"kind":"stock","gap":null,"days":14,"emove":5.28,"moves":[6.72,3.84],"px":329.48,"atr":2.607032293310676,"vol":32.16177269221866,"exp":0.7710132048997225,"rvol":0.7028911963621847,"flags":["Reports in 14d, before open"],"why":"Historical earnings move + Reports soon","news":{"t":"FactSet Reaffirms FY27 Outlook","p":"RTTNews","u":"https://www.nasdaq.com/articles/factset-reaffirms-fy27-outlook"}}]}]}};</script>
+<div class="shell">
+<header class="top">
+  <div class="kicker">S&amp;P 500 &middot; Nasdaq-100 &middot; ETFs</div>
+  <h1>Volatility Desk</h1>
+  <div class="asof">Scan of <b>574 instruments</b> &middot; <b>2026-12-03</b></div>
+  <div class="freshness">Updated 2026-12-03 21:14 UTC. Refreshes every weekday, before the open and after the close.</div>
+</header>
+
+<nav class="tabs" aria-label="Choose a scan">
+  <div class="tabrow" role="tablist">
+    <button class="tab" role="tab" id="t-swing" aria-controls="p-swing"
+            aria-selected="true" data-p="swing">
+      Swing<span class="sub">45 expanding</span></button>
+    <button class="tab" role="tab" id="t-earnings" aria-controls="p-earnings"
+            aria-selected="false" data-p="earnings">
+      Earnings<span class="sub">24 upcoming</span></button>
+  </div>
+</nav>
+
+<main id="panels"></main>
+
+<footer>
+  <p>
+    Scores are percentile ranks <em>within this scan</em> &mdash; a 90 means top-decile on
+    the day's inputs, not a probability and never a direction. Blue is up, red is down;
+    every signed number carries its sign, so colour never does the work alone.
+  </p>
+  <p>Ranked names moved 1.84x the universe over 1 session Read that as volatility clustering, not an edge.</p>
+  <div class="disc">
+    <b>Research tool, not advice.</b> It ranks instruments by how much they have been
+    moving and whether a dated catalyst is nearby. It does not know whether a move is
+    over, does not predict direction, and knows nothing about your sizing, spreads or
+    borrow. Data comes from free public feeds and can be wrong, stale or missing &mdash;
+    verify against your broker before trading.
+  </div>
+</footer>
+</div>
+<script>
+(function () {
+  "use strict";
+  var DATA = window.__SCANS__;
+
+  var COPY = {
+    intraday: {
+      gap_up:   "Trading above yesterday's close overnight.",
+      gap_down: "Trading below yesterday's close overnight.",
+      leveraged:"Geared products — the gap here is mostly the index's, amplified."
+    },
+    swing: {
+      stocks:   "Moving more than their own 60-day baseline.",
+      etfs:     "Funds, for trading a theme without single-name risk.",
+      leveraged:"Structurally volatile by design, so ranked apart."
+    },
+    earnings: {
+      this_week:"Dated catalysts landing within 7 days.",
+      later:    "Further out — for planning rather than acting."
+    }
+  };
+
+  function pct(v, signed) {
+    if (v === null || v === undefined) return null;
+    return (signed && v > 0 ? "+" : "") + v.toFixed(signed ? 2 : 1) + "%";
+  }
+  function money(v) {
+    if (v === null || v === undefined) return null;
+    return "$" + (v < 1000 ? v.toFixed(2) : Math.round(v).toLocaleString());
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  // The one number that answers "why is this on the list" for each scan.
+  function lead(profile, row) {
+    if (profile === "intraday") {
+      return { label: "gap", text: pct(row.gap, true), tone: row.gap > 0 ? "pos" : "neg" };
+    }
+    if (profile === "earnings") {
+      var d = row.days;
+      return {
+        label: "reports",
+        text: d === 0 ? "today" : d === 1 ? "tomorrow" : "in " + d + "d",
+        tone: ""
+      };
+    }
+    return { label: "vol expansion", text: row.exp ? row.exp.toFixed(2) + "x" : "—", tone: "" };
+  }
+
+  function stats(profile, row) {
+    var out = [];
+    if (profile === "intraday") {
+      out.push(["price", money(row.px)]);
+      out.push(["ATR", pct(row.atr)]);
+      out.push(["20d vol", pct(row.vol)]);
+    } else if (profile === "earnings") {
+      out.push(["median move", row.emove ? pct(row.emove) : "no history"]);
+      out.push(["ATR", pct(row.atr)]);
+      out.push(["price", money(row.px)]);
+    } else {
+      out.push(["ATR", pct(row.atr)]);
+      out.push(["RVOL", row.rvol ? row.rvol.toFixed(2) + "x" : null]);
+      out.push(["20d vol", pct(row.vol)]);
+    }
+    return out.filter(function (p) { return p[1]; });
+  }
+
+  function buildRow(profile, row, rank) {
+    var card = el("article", "row");
+
+    var r1 = el("div", "r1");
+    r1.appendChild(el("span", "rank mono", rank));
+    r1.appendChild(el("span", "sym mono", row.sym));
+    if (row.kind === "etf") r1.appendChild(el("span", "etf", "ETF"));
+
+    var L = lead(profile, row);
+    var wrap = el("div");
+    wrap.style.marginLeft = "auto";
+    wrap.style.textAlign = "right";
+    wrap.appendChild(el("span", "leadlab", L.label));
+    wrap.appendChild(el("span", "lead mono " + L.tone, L.text || "—"));
+    r1.appendChild(wrap);
+    card.appendChild(r1);
+
+    var r2 = el("div", "r2");
+    r2.appendChild(el("span", "scoreval", "score " + row.score));
+    var track = el("div", "track");
+    var fill = el("div", "fill");
+    fill.style.width = Math.max(0, Math.min(100, row.score)) + "%";
+    track.appendChild(fill);
+    r2.appendChild(track);
+    card.appendChild(r2);
+
+    var sr = el("div", "stats");
+    stats(profile, row).forEach(function (p) {
+      var s = el("span", "stat");
+      s.appendChild(document.createTextNode(p[0] + " "));
+      s.appendChild(el("b", "mono", p[1]));
+      sr.appendChild(s);
+    });
+    if (sr.childNodes.length) card.appendChild(sr);
+
+    // Past post-earnings reactions, oldest to newest.
+    if (profile === "earnings" && row.moves && row.moves.length) {
+      var peak = Math.max.apply(null, row.moves.map(Math.abs)) || 1;
+      var mv = el("div", "moves");
+      row.moves.slice(-6).forEach(function (m) {
+        var b = el("i", m >= 0 ? "u" : "d");
+        b.style.height = Math.max(4, Math.abs(m) / peak * 22) + "px";
+        b.title = (m > 0 ? "+" : "") + m.toFixed(1) + "%";
+        mv.appendChild(b);
+      });
+      mv.appendChild(el("span", "lab", "past prints"));
+      card.appendChild(mv);
+    }
+
+    if (row.flags && row.flags.length) {
+      var tags = el("div", "tags");
+      row.flags.forEach(function (f) {
+        var warn = /exceed|not checked|No visible|Earnings|Reports today|Reports tomorrow/.test(f);
+        tags.appendChild(el("span", "tag" + (warn ? " warn" : ""), f));
+      });
+      card.appendChild(tags);
+    }
+
+    if (row.news) {
+      var n = el("div", "news");
+      var a = el("a", null, row.news.t);
+      a.href = row.news.u;
+      a.rel = "noopener noreferrer";
+      a.target = "_blank";
+      n.appendChild(a);
+      n.appendChild(el("span", "src", row.news.p));
+      card.appendChild(n);
+    } else if (profile === "intraday") {
+      card.appendChild(el("div", "nonews", "No headline found for this move"));
+    }
+    return card;
+  }
+
+  function buildPanel(profile) {
+    var d = DATA[profile];
+    var panel = el("section");
+    panel.id = "p-" + profile;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", "t-" + profile);
+
+    var pills = el("div", "pills");
+    pills.setAttribute("role", "tablist");
+    var blurb = el("p", "blurb");
+    var list = el("div", "list");
+
+    function show(i) {
+      var sec = d.sections[i];
+      Array.prototype.forEach.call(pills.children, function (b, j) {
+        b.setAttribute("aria-selected", j === i ? "true" : "false");
+      });
+      blurb.textContent = COPY[profile][sec.key] || "";
+      list.textContent = "";
+      sec.rows.forEach(function (row, n) {
+        list.appendChild(buildRow(profile, row, n + 1));
+      });
+    }
+
+    d.sections.forEach(function (sec, i) {
+      var b = el("button", "pill", sec.title + " (" + sec.rows.length + ")");
+      b.setAttribute("role", "tab");
+      b.addEventListener("click", function () { show(i); });
+      pills.appendChild(b);
+    });
+
+    panel.appendChild(pills);
+    panel.appendChild(blurb);
+    panel.appendChild(list);
+    show(0);
+    return panel;
+  }
+
+  var panels = document.getElementById("panels");
+  var built = {};
+  ["intraday", "swing", "earnings"].forEach(function (p) {
+    var node = buildPanel(p);
+    if (p !== "intraday") node.hidden = true;
+    built[p] = node;
+    panels.appendChild(node);
+  });
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        built[t.dataset.p].hidden = !on;
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
